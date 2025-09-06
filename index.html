@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>مولّد إيميلات عشوائية</title>
+  <style>
+    :root{
+      --green:#22c55e; /* Tailwind-ish emerald-500 */
+      --green-dark:#16a34a;
+      --bg:#0b1320;
+      --card:#121a2a;
+      --text:#e6edf6;
+      --muted:#9fb0c3;
+      --accent:#3b82f6;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; min-height:100svh; display:grid; place-items:center;
+      background: radial-gradient(1200px 600px at 80% -10%, #13233f33, transparent),
+                  radial-gradient(1200px 600px at 20% 110%, #0c5c3d33, transparent),
+                  var(--bg);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Arabic", "Tajawal", sans-serif;
+      color:var(--text);
+    }
+    .card{
+      width:min(560px, 92vw);
+      background:linear-gradient(180deg, #0f1830, #0b1320);
+      border:1px solid #1f2a44;
+      border-radius:20px;
+      padding:24px;
+      box-shadow: 0 10px 30px #0006, inset 0 1px 0 #ffffff0f;
+    }
+    h1{margin:0 0 6px; font-size:clamp(18px, 2vw + 10px, 22px);}
+    p.hint{margin:0 0 18px; color:var(--muted); font-size:14px}
+
+    /* مستطيل الإيميل */
+    .email-box{
+      user-select:none;
+      width:100%; padding:18px 16px;
+      border-radius:14px;
+      background:#0e1728;
+      border:1px solid #21304f;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Roboto Mono", monospace;
+      font-weight:600; letter-spacing:0.2px;
+      font-size:clamp(14px, 1.8vw + 8px, 18px);
+      display:flex; align-items:center; justify-content:space-between;
+      gap:12px;
+      cursor:pointer;
+      transition: transform .08s ease, border-color .2s ease;
+    }
+    .email-box:hover{border-color:#2e4472}
+    .email-box:active{transform: translateY(1px) scale(.995)}
+    .email-text{overflow:auto; white-space:nowrap}
+    .copy-hint{color:var(--muted); font-size:12px}
+
+    /* زر التوليد */
+    .actions{margin-top:14px; display:flex; gap:10px; align-items:center}
+    .btn{
+      flex:1;
+      border:none; border-radius:14px; padding:16px 20px;
+      font-size:clamp(16px, 2vw + 8px, 20px);
+      font-weight:700; color:white; background:var(--green);
+      cursor:pointer;
+      box-shadow: 0 8px 20px #16a34a55, inset 0 -2px 0 #0003;
+      transition: transform .06s ease, filter .2s ease, background .2s ease;
+    }
+    .btn:hover{filter:saturate(1.05) brightness(1.02)}
+    .btn:active{transform: translateY(1px) scale(.995); background:var(--green-dark)}
+
+    /* رسالة التوست */
+    .toast{
+      margin-top:12px;
+      display:none;
+      align-items:center; gap:8px;
+      background:#0e1b12;
+      border:1px solid #1c3b26;
+      color:#b6f2c8;
+      padding:10px 12px;
+      border-radius:12px;
+      font-size:14px;
+      box-shadow: inset 0 1px 0 #ffffff0a;
+      animation: pop .18s ease-out;
+    }
+    .toast.error{
+      background:#2a1111; border-color:#5a2222; color:#f7b0b0;
+    }
+    @keyframes pop{
+      from{transform: translateY(6px); opacity:0}
+      to{transform:none; opacity:1}
+    }
+
+    /* شارة صغيرة */
+    .badge{
+      display:inline-flex; align-items:center; gap:6px;
+      padding:6px 10px; border-radius:999px; font-size:12px;
+      background:#0f1a30; border:1px solid #22335a; color:#bcd3ff;
+      margin-bottom:10px;
+    }
+    .kbd{font-family: ui-monospace, "Roboto Mono", monospace; font-size:11px; background:#14213b; padding:2px 6px; border-radius:6px; border:1px solid #22335a}
+    .footer{margin-top:14px; color:var(--muted); font-size:12px; text-align:center}
+  </style>
+</head>
+<body>
+  <main class="card" role="main" aria-labelledby="title">
+    <div class="badge">📧 مولّد إيميلات • <span class="kbd">اضغط المستطيل للنسخ</span></div>
+    <h1 id="title">أنشئ إيميل عشوائي خلال لحظة</h1>
+    <p class="hint">يولّد 15 حرفاً عشوائياً وينتهي بـ <b>@gmail.com</b>. اضغط المستطيل لنسخ الإيميل. </p>
+
+    <!-- مستطيل الإيميل (نسخ بالضغط) -->
+    <div id="emailBox" class="email-box" role="button" tabindex="0" aria-label="انسخ البريد بالضغط">
+      <span id="emailText" class="email-text">— اضغط زر <b>توليد</b> أولاً —</span>
+      <span class="copy-hint">📋 نسخ</span>
+    </div>
+
+    <!-- زر التوليد -->
+    <div class="actions">
+      <button id="genBtn" class="btn" type="button">توليد بريد جديد</button>
+    </div>
+
+    <!-- رسالة داخلية (نجاح/فشل) -->
+    <div id="toast" class="toast" aria-live="polite" aria-atomic="true"></div>
+
+    <div class="footer">من تصميم سلطان :)</div>
+  </main>
+
+  <script>
+    const emailText = document.getElementById('emailText');
+    const emailBox  = document.getElementById('emailBox');
+    const genBtn    = document.getElementById('genBtn');
+    const toast     = document.getElementById('toast');
+
+    function randomEmailLocal(length=15){
+      const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+      let s = '';
+      for(let i=0;i<length;i++){
+        s += chars[Math.floor(Math.random()*chars.length)];
+      }
+      return s + '@gmail.com';
+    }
+
+    function showToast(message, ok=true){
+      toast.textContent = '';
+      toast.className = 'toast' + (ok ? '' : ' error');
+      toast.innerHTML = (ok ? '✅ ' : '⚠️ ') + message;
+      toast.style.display = 'flex';
+      // إخفاء تلقائي بعد 2.2 ثانية
+      clearTimeout(showToast.__t);
+      showToast.__t = setTimeout(()=>{ toast.style.display = 'none'; }, 2200);
+    }
+
+    async function copyText(text){
+      // نحاول Clipboard API أولاً
+      try{
+        if (navigator.clipboard && window.isSecureContext){
+          await navigator.clipboard.writeText(text);
+          return true;
+        }
+        throw new Error('Clipboard API unavailable');
+      }catch{
+        // خطة بديلة تقليدية
+        try{
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.top = '-1000px';
+          ta.setAttribute('readonly', '');
+          document.body.appendChild(ta);
+          ta.select();
+          ta.setSelectionRange(0, ta.value.length);
+          const ok = document.execCommand('copy');
+          ta.remove();
+          return ok;
+        }catch{
+          return false;
+        }
+      }
+    }
+
+    function generate(){
+      const email = randomEmailLocal(15);
+      emailText.textContent = email;
+      // اهتزاز/نبضة خفيفة للمستطيل
+      emailBox.style.transition = 'transform .08s ease';
+      emailBox.style.transform = 'scale(1.01)';
+      setTimeout(()=> emailBox.style.transform = 'none', 90);
+    }
+
+    async function copyCurrent(){
+      const text = emailText.textContent.trim();
+      if(!text || text.includes('توليد')) {
+        showToast('أنشئ بريداً أولاً ثم انسخه. 🙂', false);
+        return;
+      }
+      const ok = await copyText(text);
+      if(ok){
+        showToast('تم نسخ الإيميل بنجاح ✅');
+      }else{
+        showToast('تعذّر النسخ تلقائياً. انسخه يدوياً من المستطيل. 📝', false);
+        // كحل مساعد: نحدد النص ليسهل نسخه يدوياً
+        try{
+          const range = document.createRange();
+          range.selectNodeContents(emailText);
+          const sel = window.getSelection();
+          sel.removeAllRanges();
+          sel.addRange(range);
+        }catch{}
+      }
+    }
+
+    // أحداث
+    genBtn.addEventListener('click', generate);
+    emailBox.addEventListener('click', copyCurrent);
+    emailBox.addEventListener('keydown', (e)=>{
+      if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); copyCurrent(); }
+    });
+
+    // توليد أولي اختياري
+    generate();
+  </script>
+</body>
+</html>
